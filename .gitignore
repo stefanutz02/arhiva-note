@@ -1,0 +1,38 @@
+# ---------- dependențe ----------
+node_modules/
+
+# ---------- build ----------
+backend/dist/
+frontend/dist/
+*.tsbuildinfo
+
+# ---------- date personale (NU se publică) ----------
+data/
+backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ---------- arhive locale ----------
+*.zip
+
+# ---------- env ----------
+.env
+.env*.local
+
+# ---------- loguri ----------
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# ---------- editoare / OS ----------
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
