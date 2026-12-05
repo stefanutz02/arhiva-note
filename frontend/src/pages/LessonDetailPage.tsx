@@ -4,6 +4,9 @@ import { api, LessonDetail } from '../lib/api';
 import { Attachments } from '../components/Attachments';
 import { DateInput } from '../components/DateInput';
 import { formatDateRo } from '../lib/format';
+import { Icon } from '../components/Icon';
+import { confirmDialog } from '../lib/dialogs';
+import { PageSkeleton } from '../components/ui';
 
 export function LessonDetailPage() {
   const { id } = useParams();
@@ -27,7 +30,7 @@ export function LessonDetailPage() {
     load();
   }, [lessonId]);
 
-  if (!l) return <div className="empty">Se încarcă…</div>;
+  if (!l) return <PageSkeleton />;
   const readOnly = !!l.archived;
 
   return (
@@ -43,17 +46,17 @@ export function LessonDetailPage() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn" onClick={() => nav(-1)}>
-            ← Înapoi
+            <Icon name="arrowLeft" size={16} /> Înapoi
           </button>
           {!readOnly && (
             <>
               <button className="btn" onClick={() => setEdit((v) => !v)}>
-                {edit ? 'Anulează' : '✎ Editează'}
+                {edit ? 'Anulează' : <><Icon name="pencil" size={16} /> Editează</>}
               </button>
               <button
                 className="btn btn-danger"
                 onClick={async () => {
-                  if (confirm('Ștergi această lecție și toate documentele?')) {
+                  if (await confirmDialog({ title: 'Ștergi această lecție și toate documentele?', danger: true })) {
                     await api.lessons.remove(lessonId);
                     nav(-1);
                   }

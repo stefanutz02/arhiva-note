@@ -12,7 +12,7 @@ Aplicație desktop-web pentru elevi și părinți · Fără cont · Fără cloud
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Express](https://img.shields.io/badge/Express-4-000000?style=flat-square&logo=express)](https://expressjs.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-local-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Release](https://img.shields.io/github/v/release/stefanutz02/arhiva-note?style=flat-square&color=8b5cf6)](https://github.com/stefanutz02/arhiva-note/releases/latest)
+[![Release](https://img.shields.io/github/v/release/stefanutz02/arhiva-note?style=flat-square&color=1f2de6)](https://github.com/stefanutz02/arhiva-note/releases/latest)
 [![Licență: PolyForm Noncommercial](https://img.shields.io/badge/Licen%C8%9B%C4%83-PolyForm_Noncommercial_1.0-EF9421?style=flat-square)](#licență)
 
 <br />
@@ -30,6 +30,8 @@ Aplicație desktop-web pentru elevi și părinți · Fără cont · Fără cloud
 Aplicația rulează **100% local**. Nu are cont, nu are server extern și nu trimite date nicăieri. Totul stă într-un singur fișier SQLite (`data/archive.db`) pe care îl poți copia, salva sau muta oricând.
 
 Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calcul și ca să știu mereu, pe fiecare materie, unde stau și de ce mai am nevoie.
+
+Interfața are un stil de **caiet de matematică și pix**: hârtie gri-rece cu un caroiaj discret, carduri albe, cerneală cobalt pentru accent și roșu doar acolo unde contează (note sub 5 și absențe nemotivate). Funcționează la fel de bine pe desktop, pe telefon, în tema luminoasă și în cea întunecată.
 
 > **Date demo.** Toate capturile de ecran de mai jos folosesc date **fictive** (elevul „Andrei Ionescu”, „Liceul Teoretic Exemplu”, profesori inventați). Arhiva nu conține nicio bază de date reală.
 
@@ -56,7 +58,7 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 
 ### Dashboard-ul clasei
 
-<img src="docs/screenshots/dashboard-light.webp" alt="Dashboard-ul clasei în tema luminoasă: media generală, total note, absențe motivate și nemotivate, zile până la următoarea vacanță, evoluția mediei și distribuția notelor" width="100%" />
+<img src="docs/screenshots/dashboard-light.webp" alt="Dashboard-ul clasei în tema luminoasă: bandă de rezumat cu media generală, note, absențe motivate și nemotivate și zile până la vacanță, evoluția mediei cu linia notei 5 și distribuția notelor" width="100%" />
 
 ### Pagina unei materii
 
@@ -97,6 +99,10 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
   </tr>
 </table>
 
+### Pe telefon
+
+<img src="docs/screenshots/mobile.webp" alt="Aplicația pe telefon: pagina materiei în tema luminoasă și dashboard-ul clasei în tema întunecată, cu bară de sus și meniu lateral glisant" width="100%" />
+
 ### Rapoarte PDF
 
 <img src="docs/screenshots/pdf-rapoarte.webp" alt="Prima pagină din Raportul Detaliat, Raportul Statistic și Raportul Final" width="100%" />
@@ -124,7 +130,13 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 - **Rapoarte PDF.** *Raport Detaliat*, *Raport Final*, *Raport Statistic*, *Orar săptămânal* și *Structura anului școlar*, generate pe server cu PDFKit, fără browser headless.
 - **Audit log complet.** Fiecare creare, modificare, ștergere și export e înregistrat cu data, entitatea, valoarea veche și cea nouă.
 - **Backup automat.** La fiecare pornire se face o copie a bazei în `backups/` (se păstrează ultimele 10). Din interfață poți exporta și importa baza de date sau exporta totul în JSON.
-- **Temă luminoasă și întunecată**, salvată local.
+- **Temă luminoasă, întunecată sau „Ca sistemul”**, aplicată înainte de prima afișare (fără flash alb). Poate fi forțată din URL cu `?theme=dark` sau `?theme=light`.
+- **Dashboard compact.** O singură bandă de rezumat, o bară în două culori pentru absențe (culori verificate pentru daltonism), linie punctată la nota 5 pe grafice și notele sub 5 marcate cu roșu.
+- **Simulare mai clară.** Tabelul „dacă iei 10 / 9 / 8 / 7” arată și cu cât urcă sau coboară media, iar riscul de ascultare are pictogramă și etichetă.
+- **Dialoguri și notificări proprii.** Confirmările și mesajele sunt în aplicație, nu ferestre `confirm()` / `alert()` ale browserului: se închid cu Esc, țin focusul în dialog și îl readuc unde era.
+- **Bară laterală reorganizată**, cu numărul de teme restante și o singură listă *Termene apropiate* pentru teme și proiecte.
+- **Pe telefon:** bară de sus cu meniu glisant și butoane de cel puțin 40px pe ecranele tactile.
+- **Accesibilitate:** link „Sari la conținut” la primul Tab, pictograme SVG în loc de emoji, animații reduse când sistemul cere mai puțină mișcare, schelete de încărcare și stări goale care explică ce ai de făcut.
 - **Interfață în limba română**, cu date în format `zz.ll.aaaa`.
 
 ## Tehnologii
@@ -137,8 +149,9 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 | Upload        | **multer** (fișierele se salvează ca BLOB în SQLite)                   |
 | Frontend      | **React 18** + **React Router 6** + **Vite 5**                         |
 | Grafice       | **Recharts**                                                           |
-| Stil          | CSS simplu cu variabile pentru teme (`data-theme="light" / "dark"`)    |
-| Font          | **Inter**                                                              |
+| Stil          | CSS simplu cu design tokens pentru teme (`data-theme="light" / "dark"`) |
+| Pictograme    | Set propriu de pictograme SVG (`components/Icon.tsx`)                  |
+| Font          | **Instrument Sans** (cifre înguste pentru medii)                       |
 | Calitate cod  | ESLint + Prettier în ambele proiecte                                   |
 
 ## De ce aceste alegeri
@@ -151,7 +164,7 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 
 **Express + Vite, separate.** Backend-ul e un API REST simplu, iar frontend-ul e un SPA React. În dezvoltare, Vite face proxy pentru `/api` către backend, deci nu există probleme de CORS sau porturi.
 
-**Fără librării de UI.** Componentele (calendar, grilă săptămânală, câmpuri de dată și oră, modal) sunt scrise de mână, ca aplicația să rămână mică și ușor de modificat.
+**Fără librării de UI.** Componentele (calendar, grilă săptămânală, câmpuri de dată și oră, modal, dialoguri, notificări, pictograme) sunt scrise de mână, ca aplicația să rămână mică și ușor de modificat. Animațiile sunt făcute doar cu CSS.
 
 **Audit log pe tot.** Când modifici o notă greșită, vrei să știi ce era înainte. Fiecare operațiune salvează valoarea veche și cea nouă în JSON.
 
@@ -172,8 +185,9 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/            # Acasă, Clasă, Materie, Structură an, Teme, Lecții, Rapoarte, Audit, Setări
-│   │   ├── components/       # Sidebar, YearCalendar, WeekVisualizer, Timetable, SessionsGrid, Attachments…
-│   │   ├── lib/              # api.ts (client REST tipizat), theme, culori, formatare date
+│   │   ├── components/       # Sidebar, YearCalendar, WeekVisualizer, Timetable, SessionsGrid, Attachments,
+│   │   │                     # Icon (pictograme SVG), ui (schelete, stări goale, link înapoi, tooltip grafice)…
+│   │   ├── lib/              # api.ts (client REST tipizat), theme, dialogs (confirmări + notificări), culori, date
 │   │   ├── App.tsx           # Rutele aplicației
 │   │   └── index.css         # Tot stilul + variabilele pentru cele două teme
 │   ├── index.html
@@ -201,7 +215,7 @@ Am construit-o pentru mine, ca să nu mai țin evidența notelor în foi de calc
 
 **Rapoarte.** `pdf.ts` desenează fiecare raport direct cu PDFKit: antet cu școala și elevul, carduri cu rezumatul, tabele pe materii, grafice și calendarul anului. Diacriticele românești sunt redate corect.
 
-**Frontend.** `lib/api.ts` e un client tipizat pentru toate rutele. Paginile folosesc Recharts pentru grafice, iar tema e aplicată prin `data-theme` pe `<html>` și variabile CSS.
+**Frontend.** `lib/api.ts` e un client tipizat pentru toate rutele. Paginile folosesc Recharts pentru grafice. Tema e aplicată prin `data-theme` pe `<html>` și variabile CSS, iar un mic script din `index.html` o setează înainte de prima afișare. `lib/dialogs.tsx` oferă `confirmDialog()` și `toast()`, folosite în locul ferestrelor browserului.
 
 ## Instalare și pornire
 
@@ -288,7 +302,9 @@ Lista completă e în `backend/src/index.ts`.
 | Formula de risc sau de predicție           | `riskOfBeingCalled`, `predictFinalAverage` în același fișier |
 | Tipurile de perioade (module, vacanțe…)    | `PERIOD_META` în `frontend/src/components/YearCalendar.tsx` |
 | Culorile materiilor                        | `frontend/src/lib/colors.ts`                              |
-| Culorile temelor                           | variabilele CSS din `frontend/src/index.css`              |
+| Culorile temelor (hârtie, cerneală, roșu)  | variabilele CSS de la începutul `frontend/src/index.css`  |
+| Pictogramele                               | `frontend/src/components/Icon.tsx`                        |
+| Fontul                                     | link-ul Google Fonts din `frontend/index.html` și `--font` din `index.css` |
 | Aspectul rapoartelor PDF                   | `backend/src/pdf.ts`                                      |
 | Porturile                                  | `PORT` (backend) și `frontend/vite.config.ts`             |
 | Lista de clase (a IX-a … a XII-a)          | `CLASS_OPTIONS` în `frontend/src/pages/CreateClass.tsx`   |
@@ -297,6 +313,7 @@ Lista completă e în `backend/src/index.ts`.
 
 Notele complete sunt în [Releases](https://github.com/stefanutz02/arhiva-note/releases).
 
+- **Interfață nouă** (după v1.0.0): stil „caiet și pix” cu Instrument Sans și accent cobalt, pictograme SVG, dashboard și pagină de materie reorganizate, dialoguri și notificări în aplicație, meniu pentru telefon, temă „Ca sistemul”, îmbunătățiri de accesibilitate.
 - **v1.0.0**: prima versiune publică: clase pe ani, structura anului, note, absențe, medii, risc și predicții, orar cu versiuni, teme, proiecte, lecții cu fișiere atașate, cinci rapoarte PDF, audit log, backup automat, temă luminoasă și întunecată.
 
 ## Planuri de viitor

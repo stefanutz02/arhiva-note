@@ -5,6 +5,9 @@ import { Modal } from '../components/Modal';
 import { DateInput, isoToRo } from '../components/DateInput';
 import { NumberInput } from '../components/NumberInput';
 import { TimeInput, isValidTime } from '../components/TimeInput';
+import { Icon } from '../components/Icon';
+import { confirmDialog, toast } from '../lib/dialogs';
+import { PageSkeleton } from '../components/ui';
 
 const CLASS_OPTIONS = ['Clasa a IX-a', 'Clasa a X-a', 'Clasa a XI-a', 'Clasa a XII-a'];
 
@@ -35,7 +38,7 @@ export function ClassSettings() {
     load();
   }, [classId]);
 
-  if (!klass) return <div className="empty">Se încarcă…</div>;
+  if (!klass) return <PageSkeleton />;
 
   const years = parseYears(klass.school_year);
   const isClosed = !!klass.closed_at;
@@ -47,10 +50,10 @@ export function ClassSettings() {
             <h1>Setări clasă</h1>
             <div className="sub">{klass.name} · {klass.school_year}</div>
           </div>
-          <button className="btn" onClick={() => nav(`/clase/${classId}`)}>← Înapoi</button>
+          <button className="btn" onClick={() => nav(`/clase/${classId}`)}><Icon name="arrowLeft" size={16} /> Înapoi</button>
         </div>
         <div className="card" style={{ background: 'var(--warning-soft)', borderColor: 'var(--warning)' }}>
-          🔒 An școlar închis — setările clasei sunt dezactivate. Redeschide anul din dashboard pentru a modifica.
+          <Icon name="lock" size={16} style={{ display: 'inline', verticalAlign: -3, marginRight: 8 }} />Anul școlar e închis, așa că setările nu se pot modifica. Redeschide anul din pagina clasei.
         </div>
       </>
     );
@@ -68,11 +71,11 @@ export function ClassSettings() {
     });
     window.dispatchEvent(new Event('classes:updated'));
     await load();
-    alert('Salvat.');
+    toast('Modificările au fost salvate.');
   };
 
   const removeClass = async () => {
-    if (!confirm('Ștergi această clasă cu toate datele?')) return;
+    if (!(await confirmDialog({ title: 'Ștergi această clasă cu toate datele?', danger: true }))) return;
     await api.classes.remove(classId);
     window.dispatchEvent(new Event('classes:updated'));
     nav('/');
@@ -91,7 +94,7 @@ export function ClassSettings() {
           <div className="sub">{klass.name} · {klass.school_year}</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn" onClick={() => nav(`/clase/${classId}`)}>← Înapoi</button>
+          <button className="btn" onClick={() => nav(`/clase/${classId}`)}><Icon name="arrowLeft" size={16} /> Înapoi</button>
           <button className="btn btn-danger" onClick={removeClass}>Șterge clasa</button>
         </div>
       </div>
@@ -189,7 +192,7 @@ export function ClassSettings() {
           </div>
         </div>
         <button className="btn btn-primary" onClick={() => nav(`/clase/${classId}/structura`)}>
-          Deschide structura →
+          Deschide structura
         </button>
       </div>
 
@@ -198,7 +201,7 @@ export function ClassSettings() {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div className="section-title" style={{ margin: 0 }}>Materii</div>
-          <button className="btn btn-sm btn-primary" onClick={() => setNewSubject(true)}>+ Adaugă</button>
+          <button className="btn btn-sm btn-primary" onClick={() => setNewSubject(true)}><Icon name="plus" size={16} /> Adaugă</button>
         </div>
         <table>
           <thead>
@@ -217,17 +220,16 @@ export function ClassSettings() {
                 <td>{s.hours_per_week}</td>
                 <td>{s.minRequired}</td>
                 <td style={{ textAlign: 'right' }}>
-                  <button className="btn btn-sm btn-ghost" onClick={() => setEditingSubject(s)}>✎</button>
-                  <button
-                    className="btn btn-sm btn-ghost"
+                  <button className="btn btn-sm btn-ghost btn-icon" aria-label="Editează" title="Editează" onClick={() => setEditingSubject(s)}><Icon name="pencil" size={16} /></button>
+                  <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge"
                     onClick={async () => {
-                      if (confirm(`Ștergi materia ${s.name}?`)) {
+                      if (await confirmDialog({ title: `Ștergi materia ${s.name}?`, danger: true })) {
                         await api.subjects.remove(s.id);
                         load();
                       }
                     }}
                   >
-                    🗑
+                    <Icon name="trash" size={16} />
                   </button>
                 </td>
               </tr>
@@ -389,7 +391,7 @@ export function SchedulesSection({
   };
 
   const remove = async (id: number) => {
-    if (!confirm('Ștergi acest orar și toate intervalele lui?')) return;
+    if (!(await confirmDialog({ title: 'Ștergi acest orar și toate intervalele lui?', danger: true }))) return;
     await api.schedule.deleteSchedule(id);
     if (openId === id) setOpenId(null);
     load();
@@ -400,7 +402,7 @@ export function SchedulesSection({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div className="section-title" style={{ margin: 0 }}>Orare actualizate</div>
         <button className="btn btn-sm btn-primary" onClick={() => setShowCreate(true)}>
-          + Orar nou
+          <Icon name="plus" size={16} /> Orar nou
         </button>
       </div>
 
@@ -440,17 +442,16 @@ export function SchedulesSection({
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                    <button
-                      className="btn btn-sm btn-ghost"
+                    <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge"
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(s.id);
                       }}
                     >
-                      🗑
+                      <Icon name="trash" size={16} />
                     </button>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {open ? '▾' : '▸'}
+                    <span style={{ color: 'var(--text-muted)', display: 'grid', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 200ms var(--ease-out)' }}>
+                      <Icon name="chevronRight" size={16} />
                     </span>
                   </div>
                 </div>
@@ -517,19 +518,19 @@ function ScheduleEditor({
 
   const add = async () => {
     if (typeof subjectId !== 'number') {
-      alert('Selectează o materie.');
+      toast('Selectează o materie.', 'error');
       return;
     }
     if (!isValidTime(start) || !isValidTime(end)) {
-      alert('Format oră invalid (HH:MM).');
+      toast('Format oră invalid (HH:MM).', 'error');
       return;
     }
     if (start >= end) {
-      alert('Ora de început trebuie să fie înainte de ora de sfârșit.');
+      toast('Ora de început trebuie să fie înainte de ora de sfârșit.', 'error');
       return;
     }
     if (useAlt && typeof altSubjectId !== 'number') {
-      alert('Selectează a doua materie pentru alternanță.');
+      toast('Selectează a doua materie pentru alternanță.', 'error');
       return;
     }
     await api.schedule.addEntry(scheduleId, {
@@ -620,7 +621,7 @@ function ScheduleEditor({
         </div>
       )}
 
-      <button className="btn btn-sm btn-primary" onClick={add}>+ Adaugă interval</button>
+      <button className="btn btn-sm btn-primary" onClick={add}><Icon name="plus" size={16} /> Adaugă interval</button>
 
       {entries.length > 0 && (
         <table style={{ marginTop: 10 }}>
@@ -649,7 +650,7 @@ function ScheduleEditor({
                   )}
                 </td>
                 <td style={{ textAlign: 'right' }}>
-                  <button className="btn btn-sm btn-ghost" onClick={() => remove(e.id)}>🗑</button>
+                  <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge" onClick={() => remove(e.id)}><Icon name="trash" size={16} /></button>
                 </td>
               </tr>
             ))}

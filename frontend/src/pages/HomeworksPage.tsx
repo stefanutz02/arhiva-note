@@ -4,6 +4,9 @@ import { api, HomeworkKind, HomeworkRow, Klass, SubjectStats } from '../lib/api'
 import { Modal } from '../components/Modal';
 import { DateInput } from '../components/DateInput';
 import { formatDateRo } from '../lib/format';
+import { Icon } from '../components/Icon';
+import { EmptyState } from '../components/ui';
+import { confirmDialog } from '../lib/dialogs';
 
 const LABELS: Record<HomeworkKind, { title: string; one: string; newLabel: string }> = {
   homework: { title: 'Teme', one: 'temă', newLabel: 'Temă nouă' },
@@ -72,7 +75,7 @@ export function HomeworksPage({ kind }: { kind: HomeworkKind }) {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <label className="check" style={{ fontSize: 13.5, marginRight: 4 }}>
             <input
               type="checkbox"
               checked={includeArchived}
@@ -93,7 +96,7 @@ export function HomeworksPage({ kind }: { kind: HomeworkKind }) {
                 });
               }}
             >
-              + {lbl.newLabel}
+              <Icon name="plus" size={16} /> {lbl.newLabel}
             </button>
           )}
         </div>
@@ -101,6 +104,16 @@ export function HomeworksPage({ kind }: { kind: HomeworkKind }) {
 
       {activeClasses.length === 0 && (
         <div className="card empty">Nu există clase active. Creează sau redeschide o clasă.</div>
+      )}
+
+      {activeClasses.length > 0 && items.filter((i) => !i.archived).length === 0 && (
+        <div className="card">
+          <EmptyState icon={kind === 'project' ? 'target' : 'notebook'} title={kind === 'project' ? 'Niciun proiect de făcut' : 'Nicio temă de făcut'}>
+            {kind === 'project'
+              ? 'Adaugă un proiect cu termenul lui și îl vezi în meniul lateral când se apropie.'
+              : 'Adaugă o temă cu termenul ei și o vezi în meniul lateral când se apropie.'}
+          </EmptyState>
+        </div>
       )}
 
       <Section
@@ -261,21 +274,18 @@ function Section({
                       reload();
                     }}
                   >
-                    {h.done ? '↺' : '✓'}
+                    <Icon name={h.done ? 'undo' : 'check'} size={16} />
                   </button>
-                  <button className="btn btn-sm" onClick={() => onEdit(h)}>
-                    ✎
-                  </button>
-                  <button
-                    className="btn btn-sm btn-danger"
+                  <button className="btn btn-sm btn-ghost btn-icon" aria-label="Editează" title="Editează" onClick={() => onEdit(h)}><Icon name="pencil" size={16} /></button>
+                  <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge"
                     onClick={async () => {
-                      if (confirm(`Ștergi „${h.title}"?`)) {
+                      if (await confirmDialog({ title: `Ștergi „${h.title}"?`, danger: true })) {
                         await api.homeworks.remove(h.id);
                         reload();
                       }
                     }}
                   >
-                    ✕
+                    <Icon name="trash" size={16} />
                   </button>
                 </div>
               )}

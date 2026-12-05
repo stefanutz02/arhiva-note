@@ -5,6 +5,9 @@ import { Modal } from '../components/Modal';
 import { DateInput, isoToRo } from '../components/DateInput';
 import { YearCalendar, PERIOD_META } from '../components/YearCalendar';
 import { WeekVisualizer } from '../components/WeekVisualizer';
+import { Icon } from '../components/Icon';
+import { confirmDialog } from '../lib/dialogs';
+import { PageSkeleton } from '../components/ui';
 
 function parseYears(schoolYear: string): { start: number; end: number } {
   const m = schoolYear.match(/(\d{4}).*?(\d{4})/);
@@ -36,7 +39,7 @@ export function YearStructurePage() {
     load();
   }, [classId]);
 
-  if (!klass) return <div className="empty">Se încarcă…</div>;
+  if (!klass) return <PageSkeleton />;
 
   const years = parseYears(klass.school_year);
 
@@ -50,8 +53,8 @@ export function YearStructurePage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn" onClick={() => nav(`/clase/${classId}`)}>← Dashboard</button>
-          <button className="btn btn-primary" onClick={() => setNewPeriod(true)}>+ Adaugă perioadă</button>
+          <button className="btn" onClick={() => nav(`/clase/${classId}`)}><Icon name="arrowLeft" size={16} /> Înapoi la clasă</button>
+          <button className="btn btn-primary" onClick={() => setNewPeriod(true)}><Icon name="plus" size={16} /> Adaugă perioadă</button>
         </div>
       </div>
 
@@ -84,7 +87,7 @@ export function YearStructurePage() {
             Perioade definite ({klass.periods.length})
           </div>
           <button className="btn btn-sm btn-primary" onClick={() => setNewPeriod(true)}>
-            + Adaugă
+            <Icon name="plus" size={16} /> Adaugă
           </button>
         </div>
         {klass.periods.length === 0 ? (
@@ -119,22 +122,18 @@ export function YearStructurePage() {
                       <td>{isoToRo(p.start_date)}</td>
                       <td>{isoToRo(p.end_date)}</td>
                       <td style={{ textAlign: 'right' }}>
-                        <button
-                          className="btn btn-sm btn-ghost"
+                        <button className="btn btn-sm btn-ghost btn-icon" aria-label="Editează" title="Editează"
                           onClick={() => setEditingPeriod(p)}
-                        >
-                          ✎
-                        </button>
-                        <button
-                          className="btn btn-sm btn-ghost"
+                        ><Icon name="pencil" size={16} /></button>
+                        <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge"
                           onClick={async () => {
-                            if (confirm('Ștergi această perioadă?')) {
+                            if (await confirmDialog({ title: 'Ștergi această perioadă?', danger: true })) {
                               await api.periods.remove(p.id);
                               load();
                             }
                           }}
                         >
-                          🗑
+                          <Icon name="trash" size={16} />
                         </button>
                       </td>
                     </tr>

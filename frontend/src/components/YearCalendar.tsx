@@ -11,11 +11,11 @@ export const PERIOD_META: Record<
   string,
   { label: string; color: string; bg: string; priority: number }
 > = {
-  module:         { label: 'Modul',             color: '#1e40af', bg: '#dbeafe', priority: 5 },
-  vacation:       { label: 'Vacanță',           color: '#854d0e', bg: '#fde68a', priority: 4 },
-  green_week:     { label: 'Săptămâna verde',   color: '#065f46', bg: '#a7f3d0', priority: 3 },
-  different_week: { label: 'Săptămâna altfel',  color: '#5b21b6', bg: '#ddd6fe', priority: 2 },
-  holiday:        { label: 'Sărbătoare legală', color: '#991b1b', bg: '#fecaca', priority: 1 },
+  module:         { label: 'Modul',             color: 'var(--period-module-fg)', bg: 'var(--period-module-bg)', priority: 5 },
+  vacation:       { label: 'Vacanță',           color: 'var(--period-vacation-fg)', bg: 'var(--period-vacation-bg)', priority: 4 },
+  green_week:     { label: 'Săptămâna verde',   color: 'var(--period-green-fg)', bg: 'var(--period-green-bg)', priority: 3 },
+  different_week: { label: 'Săptămâna altfel',  color: 'var(--period-different-fg)', bg: 'var(--period-different-bg)', priority: 2 },
+  holiday:        { label: 'Sărbătoare legală', color: 'var(--period-holiday-fg)', bg: 'var(--period-holiday-bg)', priority: 1 },
 };
 
 const SCHOOL_KINDS = new Set(['module', 'green_week', 'different_week']);
@@ -179,7 +179,7 @@ export function YearCalendar({
         <div className="cal-legend-item">
           <span
             className="cal-legend-swatch"
-            style={{ background: '#e5e7eb', borderColor: '#9ca3af' }}
+            style={{ background: 'var(--period-weekend-bg)', borderColor: 'var(--period-weekend-fg)' }}
           />
           <span>Weekend</span>
         </div>

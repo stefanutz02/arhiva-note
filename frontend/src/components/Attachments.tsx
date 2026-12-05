@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { api, Attachment } from '../lib/api';
+import { Icon, IconName } from './Icon';
+import { confirmDialog, toast } from '../lib/dialogs';
 
 function fmtSize(b: number): string {
   if (b < 1024) return b + ' B';
@@ -7,14 +9,14 @@ function fmtSize(b: number): string {
   return (b / 1024 / 1024).toFixed(2) + ' MB';
 }
 
-function iconFor(filename: string, mime: string): string {
+function iconFor(filename: string, mime: string): IconName {
   const f = filename.toLowerCase();
-  if (f.endsWith('.pdf') || mime === 'application/pdf') return '📄';
-  if (f.endsWith('.doc') || f.endsWith('.docx') || mime.includes('word')) return '📝';
-  if (f.endsWith('.ppt') || f.endsWith('.pptx') || mime.includes('presentation')) return '📊';
-  if (f.endsWith('.xls') || f.endsWith('.xlsx') || mime.includes('sheet')) return '📈';
-  if (mime.startsWith('image/')) return '🖼';
-  return '📎';
+  if (f.endsWith('.pdf') || mime === 'application/pdf') return 'fileText';
+  if (f.endsWith('.doc') || f.endsWith('.docx') || mime.includes('word')) return 'fileText';
+  if (f.endsWith('.ppt') || f.endsWith('.pptx') || mime.includes('presentation')) return 'presentation';
+  if (f.endsWith('.xls') || f.endsWith('.xlsx') || mime.includes('sheet')) return 'sheet';
+  if (mime.startsWith('image/')) return 'image';
+  return 'paperclip';
 }
 
 export function Attachments({
@@ -55,7 +57,7 @@ export function Attachments({
                   await api.attachments.upload(ownerType, ownerId, fs);
                   onChange();
                 } catch (err) {
-                  alert('Upload eșuat: ' + (err as Error).message);
+                  toast('Încărcarea a eșuat: ' + (err as Error).message, 'error');
                 } finally {
                   setBusy(false);
                   if (fileRef.current) fileRef.current.value = '';
@@ -67,15 +69,15 @@ export function Attachments({
               disabled={busy}
               onClick={() => fileRef.current?.click()}
             >
-              {busy ? 'Se încarcă…' : '+ Încarcă fișiere'}
+              <Icon name="upload" size={14} /> {busy ? 'Se încarcă…' : 'Încarcă fișiere'}
             </button>
           </>
         )}
       </div>
 
       {items.length === 0 ? (
-        <div className="empty" style={{ fontSize: 13 }}>
-          Niciun document încărcat.
+        <div className="empty" style={{ fontSize: 13, padding: 20 }}>
+          Niciun document încărcat încă.
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 6 }}>
@@ -89,10 +91,10 @@ export function Attachments({
                 padding: '8px 10px',
                 border: '1px solid var(--border)',
                 borderRadius: 8,
-                background: 'var(--bg)',
+                background: 'var(--bg-sunken)',
               }}
             >
-              <span style={{ fontSize: 18 }}>{iconFor(a.filename, a.mime)}</span>
+              <span style={{ color: 'var(--text-muted)' }}><Icon name={iconFor(a.filename, a.mime)} size={18} /></span>
               <a
                 href={api.attachments.downloadUrl(a.id)}
                 target="_blank"
@@ -104,15 +106,24 @@ export function Attachments({
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmtSize(a.size)}</span>
               {!readOnly && (
                 <button
-                  className="btn btn-sm btn-danger"
+                  className="btn btn-sm btn-icon btn-ghost danger"
+                  aria-label={`Șterge ${a.filename}`}
+                  title="Șterge"
                   onClick={async () => {
-                    if (confirm(`Ștergi „${a.filename}"?`)) {
+                    if (
+                      await confirmDialog({
+                        title: `Ștergi „${a.filename}”?`,
+                        body: 'Fișierul se șterge definitiv din arhivă.',
+                        confirmLabel: 'Șterge fișierul',
+                        danger: true,
+                      })
+                    ) {
                       await api.attachments.remove(a.id);
                       onChange();
                     }
                   }}
                 >
-                  ✕
+                  <Icon name="trash" size={16} />
                 </button>
               )}
             </div>

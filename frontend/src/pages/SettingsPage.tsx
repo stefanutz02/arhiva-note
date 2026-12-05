@@ -1,24 +1,26 @@
 import { useRef } from 'react';
 import { api } from '../lib/api';
 import { useTheme } from '../lib/theme';
+import { Icon } from '../components/Icon';
+import { confirmDialog, toast } from '../lib/dialogs';
 
 export function SettingsPage() {
-  const { theme, toggle } = useTheme();
+  const { pref, setPref } = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const importDb = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!confirm('Importul va înlocui baza de date curentă (există backup automat). Continui?')) {
+    if (!(await confirmDialog({ title: 'Importul va înlocui baza de date curentă (există backup automat). Continui?', danger: true }))) {
       e.target.value = '';
       return;
     }
     try {
       await api.backup.import(file);
-      alert('Import reușit. Reîncarcă aplicația pentru a vedea datele noi.');
+      toast('Baza a fost importată. Aplicația se reîncarcă…');
       window.location.reload();
     } catch (err) {
-      alert('Import eșuat: ' + (err as Error).message);
+      toast('Import eșuat: ' + (err as Error).message, 'error');
     }
   };
 
@@ -32,17 +34,33 @@ export function SettingsPage() {
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-title">Aspect</div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 className="section-title">Aspect</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <div>
             <div style={{ fontWeight: 500 }}>Temă</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Curent: {theme === 'light' ? 'Light' : 'Dark'}
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              „Ca sistemul” urmează setarea din Windows.
             </div>
           </div>
-          <button className="btn" onClick={toggle}>
-            Comută la {theme === 'light' ? 'Dark' : 'Light'}
-          </button>
+          <div className="segmented wide" role="radiogroup" aria-label="Temă" style={{ margin: 0 }}>
+            {(
+              [
+                ['light', 'sun', 'Luminoasă'],
+                ['dark', 'moon', 'Întunecată'],
+                ['system', 'monitor', 'Ca sistemul'],
+              ] as const
+            ).map(([v, icon, label]) => (
+              <button
+                key={v}
+                role="radio"
+                aria-checked={pref === v}
+                className={'seg' + (pref === v ? ' on' : '')}
+                onClick={() => setPref(v)}
+              >
+                <Icon name={icon} size={16} /> {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -54,10 +72,10 @@ export function SettingsPage() {
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <a className="btn btn-primary" href={api.backup.exportUrl}>
-            ⬇ Exportă baza (.db)
+            <Icon name="download" size={16} /> Exportă baza (.db)
           </a>
           <button className="btn" onClick={() => fileRef.current?.click()}>
-            ⬆ Importă baza
+            <Icon name="upload" size={16} /> Importă baza
           </button>
           <input
             type="file"
@@ -76,7 +94,7 @@ export function SettingsPage() {
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <a className="btn" href={api.exportAllJsonUrl}>
-            ⬇ Tot (JSON)
+            <Icon name="download" size={16} /> Tot (JSON)
           </a>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>

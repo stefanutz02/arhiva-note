@@ -1,13 +1,15 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { api, Klass, HomeworkRow } from '../lib/api';
-import { useTheme } from '../lib/theme';
+import { ThemePref, useTheme } from '../lib/theme';
 import { formatDateRo } from '../lib/format';
+import { Icon, IconName } from './Icon';
+
+const linkClass = ({ isActive }: { isActive: boolean }) => 'nav-link' + (isActive ? ' active' : '');
 
 export function Sidebar() {
   const [classes, setClasses] = useState<Klass[]>([]);
   const [homeworks, setHomeworks] = useState<HomeworkRow[]>([]);
-  const { theme, toggle } = useTheme();
   const navigate = useNavigate();
 
   const reloadHomeworks = () =>
@@ -32,208 +34,201 @@ export function Sidebar() {
   }, []);
 
   const yearStatus = useMemo(() => computeYearStatus(classes), [classes]);
-  const currentYear = yearStatus.current;
-
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const themes = homeworks.filter((h) => h.kind === 'homework');
-  const projects = homeworks.filter((h) => h.kind === 'project');
+  const open = homeworks.filter((h) => !h.done);
+  const overdue = (kind: string) => open.filter((h) => h.kind === kind && h.deadline < todayIso).length;
+  const active = (kind: string) => open.filter((h) => h.kind === kind && h.deadline >= todayIso).length;
 
-  const upcomingTeme = useMemo(
+  const upcoming = useMemo(
     () =>
-      themes
-        .filter((h) => !h.done && h.deadline >= todayIso)
+      open
+        .filter((h) => h.deadline >= todayIso)
         .sort((a, b) => a.deadline.localeCompare(b.deadline))
         .slice(0, 5),
-    [themes, todayIso],
+    [homeworks, todayIso],
   );
-  const upcomingProiecte = useMemo(
-    () =>
-      projects
-        .filter((h) => !h.done && h.deadline >= todayIso)
-        .sort((a, b) => a.deadline.localeCompare(b.deadline))
-        .slice(0, 5),
-    [projects, todayIso],
-  );
-  const overdueTeme = themes.filter((h) => !h.done && h.deadline < todayIso).length;
-  const overdueProiecte = projects.filter((h) => !h.done && h.deadline < todayIso).length;
-
-  const temeYear = themes.filter((h) => h.school_year === currentYear).length;
-  const proiecteYear = projects.filter((h) => h.school_year === currentYear).length;
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" id="sidebar" aria-label="Navigare principală">
       <div className="brand">
-        <div className="logo">A</div>
+        <BrandMark />
         <div>
           <div className="title">Arhiva Note</div>
-          <div className="sub">Local · v1.0</div>
+          <div className="sub">Date salvate local</div>
         </div>
       </div>
 
-      <NavLink to="/" end className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">⌂</span> Acasă
-      </NavLink>
-      <NavLink to="/rapoarte" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">📊</span> Rapoarte
-      </NavLink>
-      <NavLink to="/audit" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">≡</span> Audit log
-      </NavLink>
-      <NavLink to="/settings" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">⚙</span> Setări
-      </NavLink>
+      <nav className="nav-group">
+        <NavItem to="/" end icon="home" label="Acasă" />
+        <NavItem
+          to="/teme"
+          icon="notebook"
+          label="Teme"
+          count={active('homework')}
+          alert={overdue('homework')}
+          alertLabel="restante"
+        />
+        <NavItem
+          to="/proiecte"
+          icon="target"
+          label="Proiecte"
+          count={active('project')}
+          alert={overdue('project')}
+          alertLabel="restante"
+        />
+        <NavItem to="/lectii" icon="book" label="Lecții" />
+        <NavItem to="/rapoarte" icon="chart" label="Rapoarte" />
+      </nav>
 
-      <DeadlineSection
-        title="Teme"
-        icon="📝"
-        path="/teme"
-        rows={upcomingTeme}
-        overdue={overdueTeme}
-        totalYear={temeYear}
-        yearLabel={currentYear}
-      />
-
-      <DeadlineSection
-        title="Proiecte"
-        icon="🎯"
-        path="/proiecte"
-        rows={upcomingProiecte}
-        overdue={overdueProiecte}
-        totalYear={proiecteYear}
-        yearLabel={currentYear}
-      />
-
-      <div className="nav-section">Lecții</div>
-      <NavLink to="/lectii" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">📚</span> Lecții
-      </NavLink>
-
-      <div className="nav-section">Clase</div>
-      {classes.length === 0 && (
-        <div style={{ padding: '8px 12px', color: 'var(--text-muted)', fontSize: 12 }}>
-          Nicio clasă încă.
-        </div>
+      {upcoming.length > 0 && (
+        <Section title="Termene apropiate">
+          <ul className="deadlines">
+            {upcoming.map((h) => {
+              const days = Math.ceil((new Date(h.deadline + 'T00:00:00').getTime() - Date.now()) / 86400000);
+              const urgent = days <= 2;
+              const path = h.kind === 'project' ? '/proiecte' : '/teme';
+              return (
+                <li key={h.id}>
+                  <NavLink to={`${path}/${h.id}`} className={({ isActive }) => 'deadline' + (isActive ? ' active' : '')}>
+                    <span className={'when' + (urgent ? ' urgent' : '')}>
+                      {days <= 0 ? 'azi' : days === 1 ? 'mâine' : `${days} zile`}
+                    </span>
+                    <span className="what">
+                      <span className="t">{h.title}</span>
+                      <span className="m">
+                        {h.subject_name || h.class_name} · {formatDateRo(h.deadline)}
+                      </span>
+                    </span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
       )}
-      {classes.map((c) => (
-        <NavLink
-          key={c.id}
-          to={`/clase/${c.id}`}
-          className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
-        >
-          <span className="icon">{c.closed_at ? '🔒' : '◆'}</span>
-          <div style={{ overflow: 'hidden' }}>
-            <div
-              style={{
-                fontSize: 13,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {c.name}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.school_year}</div>
-          </div>
-        </NavLink>
-      ))}
 
-      <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => navigate('/clase/nou')}>
-        + Clasă nouă
-      </button>
+      <Section
+        title="Clase"
+        action={
+          <button className="btn btn-icon btn-ghost btn-xs" aria-label="Clasă nouă" title="Clasă nouă" onClick={() => navigate('/clase/nou')}>
+            <Icon name="plus" size={16} />
+          </button>
+        }
+      >
+        {classes.length === 0 ? (
+          <button className="btn btn-sm nav-cta" onClick={() => navigate('/clase/nou')}>
+            <Icon name="plus" size={16} /> Creează prima clasă
+          </button>
+        ) : (
+          classes.map((c) => (
+            <NavLink key={c.id} to={`/clase/${c.id}`} className={linkClass}>
+              <span className={'class-dot' + (c.closed_at ? ' closed' : '')} aria-hidden="true">
+                {c.closed_at ? <Icon name="lock" size={12} /> : null}
+              </span>
+              <span className="nav-text">
+                <span className="truncate">{c.name}</span>
+                <span className="nav-meta">
+                  {c.school_year}
+                  {c.closed_at ? ' · închisă' : ''}
+                </span>
+              </span>
+            </NavLink>
+          ))
+        )}
+      </Section>
 
       <YearStructures classes={classes} yearStatus={yearStatus} />
 
-      <div className="theme-toggle">
-        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Temă</span>
-        <button className="btn btn-sm" onClick={toggle}>
-          {theme === 'light' ? '☾ Dark' : '☀ Light'}
-        </button>
+      <div className="sidebar-foot">
+        <nav className="nav-group">
+          <NavItem to="/audit" icon="history" label="Istoric modificări" />
+          <NavItem to="/settings" icon="settings" label="Setări" />
+        </nav>
+        <ThemeSwitch />
       </div>
     </aside>
   );
 }
 
-function DeadlineSection({
-  title,
+function BrandMark() {
+  return (
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="var(--accent)" />
+      <path d="M9 23 15 9h2l6 14" fill="none" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11.5 18h9" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function NavItem({
+  to,
   icon,
-  path,
-  rows,
-  overdue,
-  totalYear,
-  yearLabel,
+  label,
+  end,
+  count,
+  alert,
+  alertLabel,
 }: {
-  title: string;
-  icon: string;
-  path: string;
-  rows: HomeworkRow[];
-  overdue: number;
-  totalYear: number;
-  yearLabel: string | null;
+  to: string;
+  icon: IconName;
+  label: string;
+  end?: boolean;
+  count?: number;
+  alert?: number;
+  alertLabel?: string;
 }) {
   return (
-    <>
+    <NavLink to={to} end={end} className={linkClass}>
+      <Icon name={icon} />
+      <span className="nav-text">{label}</span>
+      {alert ? (
+        <span className="count danger" title={`${alert} ${alertLabel ?? ''}`}>
+          {alert}
+          <span className="sr-only"> {alertLabel}</span>
+        </span>
+      ) : count ? (
+        <span className="count">{count}</span>
+      ) : null}
+    </NavLink>
+  );
+}
+
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="nav-block">
       <div className="nav-section">
-        {title}
-        {totalYear > 0 && (
-          <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-muted)' }}>
-            · {totalYear} an curent
-          </span>
-        )}
+        <h2>{title}</h2>
+        {action}
       </div>
-      <NavLink to={path} end className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-        <span className="icon">{icon}</span>
-        <div style={{ overflow: 'hidden' }}>
-          <div style={{ fontSize: 13 }}>
-            Toate
-            {overdue > 0 && (
-              <span className="badge danger" style={{ marginLeft: 6, fontSize: 9, padding: '1px 6px' }}>
-                {overdue} restante
-              </span>
-            )}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{yearLabel ?? '—'}</div>
-        </div>
-      </NavLink>
-      {rows.length > 0 && (
-        <div style={{ padding: '4px 12px 8px' }}>
-          {rows.map((h) => {
-            const days = Math.ceil(
-              (new Date(h.deadline + 'T00:00:00').getTime() - Date.now()) / 86400000,
-            );
-            const urgent = days <= 2;
-            return (
-              <NavLink
-                key={h.id}
-                to={`${path}/${h.id}`}
-                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
-                style={{ padding: '4px 8px', marginLeft: 8 }}
-              >
-                <span style={{ fontSize: 11, color: urgent ? 'var(--danger)' : 'var(--text-muted)', width: 36 }}>
-                  {days === 0 ? 'azi' : days === 1 ? 'mâine' : `${days}z`}
-                </span>
-                <div style={{ overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {h.title}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    {formatDateRo(h.deadline)} · {h.class_name}
-                    {h.subject_name ? ` · ${h.subject_name}` : ''}
-                  </div>
-                </div>
-              </NavLink>
-            );
-          })}
-        </div>
-      )}
-    </>
+      {children}
+    </section>
+  );
+}
+
+function ThemeSwitch() {
+  const { pref, setPref } = useTheme();
+  const opts: { v: ThemePref; icon: IconName; label: string }[] = [
+    { v: 'light', icon: 'sun', label: 'Luminoasă' },
+    { v: 'dark', icon: 'moon', label: 'Întunecată' },
+    { v: 'system', icon: 'monitor', label: 'Ca sistemul' },
+  ];
+  return (
+    <div className="segmented" role="radiogroup" aria-label="Temă">
+      {opts.map((o) => (
+        <button
+          key={o.v}
+          role="radio"
+          aria-checked={pref === o.v}
+          className={'seg' + (pref === o.v ? ' on' : '')}
+          onClick={() => setPref(o.v)}
+          title={o.label}
+        >
+          <Icon name={o.icon} size={16} />
+          <span className="sr-only">{o.label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -272,13 +267,7 @@ function computeYearStatus(classes: Klass[]): YearStatusMap {
   return { byYear, current };
 }
 
-function YearStructures({
-  classes,
-  yearStatus,
-}: {
-  classes: Klass[];
-  yearStatus: YearStatusMap;
-}) {
+function YearStructures({ classes, yearStatus }: { classes: Klass[]; yearStatus: YearStatusMap }) {
   const years = useMemo(() => {
     const map = new Map<string, Klass[]>();
     for (const c of classes) {
@@ -291,53 +280,25 @@ function YearStructures({
   if (years.length === 0) return null;
 
   return (
-    <>
-      <div className="nav-section">Structură an</div>
+    <Section title="Structura anului">
       {years.map(([year, cs]) => {
         const allClosed = cs.every((c) => c.closed_at);
         const kind = yearStatus.byYear.get(year);
         return (
-          <NavLink
-            key={year}
-            to={`/clase/${cs[0].id}/structura`}
-            className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
-          >
-            <span className="icon">📅</span>
-            <div style={{ overflow: 'hidden' }}>
-              <div style={{ fontSize: 13 }}>
-                {year}
-                {kind === 'current' && (
-                  <span
-                    className="badge info"
-                    style={{ marginLeft: 6, fontSize: 9, padding: '1px 6px' }}
-                  >
-                    curent
-                  </span>
-                )}
-                {kind === 'future' && (
-                  <span
-                    className="badge warning"
-                    style={{ marginLeft: 6, fontSize: 9, padding: '1px 6px' }}
-                  >
-                    viitor
-                  </span>
-                )}
-                {kind === 'past' && allClosed && (
-                  <span
-                    className="badge neutral"
-                    style={{ marginLeft: 6, fontSize: 9, padding: '1px 6px' }}
-                  >
-                    închis
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+          <NavLink key={year} to={`/clase/${cs[0].id}/structura`} className={linkClass}>
+            <Icon name="calendar" />
+            <span className="nav-text">
+              <span>{year}</span>
+              <span className="nav-meta">
                 {cs.length} {cs.length === 1 ? 'clasă' : 'clase'}
-              </div>
-            </div>
+              </span>
+            </span>
+            {kind === 'current' && <span className="badge info">curent</span>}
+            {kind === 'future' && <span className="badge warning">viitor</span>}
+            {kind === 'past' && allClosed && <span className="badge neutral">închis</span>}
           </NavLink>
         );
       })}
-    </>
+    </Section>
   );
 }

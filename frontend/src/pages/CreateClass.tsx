@@ -4,6 +4,8 @@ import { api } from '../lib/api';
 import { DateInput, isoToRo } from '../components/DateInput';
 import { NumberInput } from '../components/NumberInput';
 import { YearCalendar, PERIOD_META } from '../components/YearCalendar';
+import { Icon } from '../components/Icon';
+import { toast } from '../lib/dialogs';
 
 type PeriodDraft = {
   kind: string;
@@ -69,7 +71,7 @@ export function CreateClass() {
   const addPeriod = () => {
     if (!draftPeriod.name || !draftPeriod.start_date || !draftPeriod.end_date) return;
     if (draftPeriod.start_date > draftPeriod.end_date) {
-      alert('Data început trebuie să fie înainte de data sfârșit.');
+      toast('Data început trebuie să fie înainte de data sfârșit.', 'error');
       return;
     }
     setPeriods((p) => [...p, draftPeriod]);
@@ -81,7 +83,7 @@ export function CreateClass() {
   const addSubject = () => {
     if (!draftSubject.name) return;
     if (draftSubject.name.toUpperCase() === 'PURTARE') {
-      alert('PURTARE este adăugată automat din numele dirigintelui (1 oră dirigenție/săpt, minim 5 note — una pe modul).');
+      toast('PURTARE este adăugată automat din numele dirigintelui (1 oră dirigenție/săpt, minim 5 note — una pe modul).', 'error');
       return;
     }
     setSubjects((s) => [...s, draftSubject]);
@@ -212,7 +214,7 @@ export function CreateClass() {
               disabled={!canNext1}
               onClick={() => setStep(2)}
             >
-              Continuă →
+              Continuă
             </button>
           </div>
         </div>
@@ -261,7 +263,7 @@ export function CreateClass() {
                 />
               </div>
             </div>
-            <button className="btn btn-primary" onClick={addPeriod}>+ Adaugă perioadă</button>
+            <button className="btn btn-primary" onClick={addPeriod}><Icon name="plus" size={16} /> Adaugă perioadă</button>
           </div>
 
           {periods.length > 0 && (
@@ -294,8 +296,8 @@ export function CreateClass() {
                         <td>{isoToRo(p.start_date)}</td>
                         <td>{isoToRo(p.end_date)}</td>
                         <td style={{ textAlign: 'right' }}>
-                          <button className="btn btn-sm btn-ghost" onClick={() => removePeriod(i)}>
-                            🗑
+                          <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge" onClick={() => removePeriod(i)}>
+                            <Icon name="trash" size={16} />
                           </button>
                         </td>
                       </tr>
@@ -318,9 +320,9 @@ export function CreateClass() {
           </div>
 
           <div className="modal-actions">
-            <button className="btn" onClick={() => setStep(1)}>← Înapoi</button>
+            <button className="btn" onClick={() => setStep(1)}><Icon name="arrowLeft" size={16} /> Înapoi</button>
             <button className="btn btn-primary" disabled={!canNext2} onClick={() => setStep(3)}>
-              Continuă →
+              Continuă
             </button>
           </div>
         </>
@@ -365,7 +367,7 @@ export function CreateClass() {
                 />
               </div>
             </div>
-            <button className="btn btn-primary" onClick={addSubject}>+ Adaugă materie</button>
+            <button className="btn btn-primary" onClick={addSubject}><Icon name="plus" size={16} /> Adaugă materie</button>
           </div>
 
           <div className="card">
@@ -398,7 +400,7 @@ export function CreateClass() {
                     <td>{s.hours_per_week}</td>
                     <td>{s.hours_per_week + 3}</td>
                     <td style={{ textAlign: 'right' }}>
-                      <button className="btn btn-sm btn-ghost" onClick={() => removeSubject(i)}>🗑</button>
+                      <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge" onClick={() => removeSubject(i)}><Icon name="trash" size={16} /></button>
                     </td>
                   </tr>
                 ))}
@@ -407,7 +409,7 @@ export function CreateClass() {
           </div>
 
           <div className="modal-actions">
-            <button className="btn" onClick={() => setStep(2)}>← Înapoi</button>
+            <button className="btn" onClick={() => setStep(2)}><Icon name="arrowLeft" size={16} /> Înapoi</button>
             <button
               className="btn btn-primary"
               disabled={!canSubmit || busy}

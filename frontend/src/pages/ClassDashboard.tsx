@@ -10,13 +10,15 @@ import {
   CartesianGrid,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
   Cell,
-  Legend,
+  ReferenceLine,
 } from 'recharts';
 import { api, Dashboard, KlassDetail, ScheduleEntryWithSubject } from '../lib/api';
 import { Timetable } from '../components/Timetable';
+import { Icon } from '../components/Icon';
+import { ChartTooltip, EmptyState, PageSkeleton } from '../components/ui';
+import { confirmDialog } from '../lib/dialogs';
+import { gradeTone } from '../lib/colors';
 import { formatDateRo } from '../lib/format';
 
 export function ClassDashboard() {
@@ -71,7 +73,7 @@ export function ClassDashboard() {
     }
   }, [klassDetail, classId]);
 
-  if (!data) return <div className="empty">Se încarcă…</div>;
+  if (!data) return <PageSkeleton />;
 
   const isClosed = !!klassDetail?.closed_at;
 
@@ -108,10 +110,36 @@ export function ClassDashboard() {
     n: allGrades.filter((g) => g.value === i + 1).length,
   }));
 
-  const absDist = [
-    { name: 'Motivate', value: data.totalMotivated, color: '#10b981' },
-    { name: 'Nemotivate', value: data.totalUnmotivated, color: '#ef4444' },
-  ];
+  const subjectsWithGrades = data.subjects.filter((s) => s.gradeCount > 0).length;
+  const motivatedShare = data.totalAbsences > 0 ? data.totalMotivated / data.totalAbsences : 0;
+  const genTone = data.totalGrades > 0 ? gradeTone(data.generalAverage) : 'none';
+
+  const shortDate = (iso: string | number) => {
+    const s = String(iso);
+    return `${s.slice(8, 10)}.${s.slice(5, 7)}`;
+  };
+
+  const toggleYear = async () => {
+    if (isClosed) {
+      const ok = await confirmDialog({
+        title: 'Redeschizi anul școlar?',
+        body: 'Poți adăuga din nou note și absențe, de exemplu suplimentare. Raportul final rămâne disponibil.',
+        confirmLabel: 'Redeschide anul',
+      });
+      if (!ok) return;
+      await api.classes.reopen(classId);
+    } else {
+      const ok = await confirmDialog({
+        title: 'Închizi anul școlar?',
+        body: 'După închidere nu mai poți adăuga note sau absențe până nu redeschizi anul.',
+        confirmLabel: 'Închide anul',
+      });
+      if (!ok) return;
+      await api.classes.close(classId);
+    }
+    window.dispatchEvent(new Event('classes:updated'));
+    load();
+  };
 
   return (
     <>
@@ -123,236 +151,249 @@ export function ClassDashboard() {
             {data.class.profile && ` · ${data.class.profile}`}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {isClosed && (
-            <a
-              className="btn btn-primary"
-              href={api.reportFinalUrl(classId)}
-              target="_blank"
-              rel="noreferrer"
-              style={{ background: '#16a34a', borderColor: '#16a34a' }}
-            >
-              🏁 Raport Final
-            </a>
-          )}
+        <div className="page-actions">
           <button className="btn" onClick={() => nav(`/rapoarte/${classId}`)}>
-            📊 Rapoarte
+            <Icon name="chart" size={16} /> Rapoarte
           </button>
           <button className="btn" onClick={() => nav(`/clase/${classId}/structura`)}>
-            📅 Structură an
+            <Icon name="calendar" size={16} /> Structura anului
           </button>
           <button className="btn" onClick={() => nav(`/clase/${classId}/setari`)}>
-            ⚙ Setări
+            <Icon name="settings" size={16} /> Setări
           </button>
-          {isClosed ? (
-            <button
-              className="btn"
-              onClick={async () => {
-                if (confirm('Redeschizi anul pentru a putea adăuga suplimentare?')) {
-                  await api.classes.reopen(classId);
-                  load();
-                }
-              }}
-            >
-              🔓 Redeschide an
-            </button>
-          ) : (
-            <button
-              className="btn"
-              onClick={async () => {
-                if (confirm('Închizi anul școlar manual?')) {
-                  await api.classes.close(classId);
-                  load();
-                }
-              }}
-            >
-              🔒 Închide an
-            </button>
-          )}
+          <button className="btn btn-ghost" onClick={toggleYear}>
+            <Icon name={isClosed ? 'unlock' : 'lock'} size={16} />
+            {isClosed ? 'Redeschide anul' : 'Închide anul'}
+          </button>
         </div>
       </div>
 
       {isClosed && (
-        <div
-          className="card"
-          style={{
-            marginBottom: 18,
-            background: 'var(--success-soft)',
-            borderColor: 'var(--success)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <div>
-            <strong style={{ color: 'var(--success)' }}>An școlar încheiat</strong>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Situația este încheiată automat. Folosește „Redeschide an" doar pentru a adăuga suplimentare.
-            </div>
+        <div className="callout success">
+          <Icon name="flag" size={20} />
+          <div className="body">
+            <strong>An școlar încheiat</strong>
+            <span>Situația e închisă. Redeschide anul doar dacă trebuie să adaugi suplimentare.</span>
           </div>
-          <a
-            className="btn btn-primary"
-            href={api.reportFinalUrl(classId)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            🏁 Descarcă Raport Final
-          </a>
+          <div className="actions">
+            <a className="btn btn-success" href={api.reportFinalUrl(classId)} target="_blank" rel="noreferrer">
+              <Icon name="download" size={16} /> Descarcă raportul final
+            </a>
+          </div>
         </div>
       )}
 
-      <div className="grid cols-4" style={{ marginBottom: 20 }}>
-        <div className="card stat">
+      <section className="summary" aria-label="Rezumat">
+        <div className="summary-cell lead">
           <span className="label">Media generală</span>
-          <span className="value">{data.generalAverage.toFixed(2)}</span>
-          <span className="delta">media aritmetică a mediilor (inclusiv PURTARE)</span>
+          <span className={`num num-xl tone-${genTone}`}>
+            {data.totalGrades > 0 ? data.generalAverage.toFixed(2) : '–'}
+          </span>
+          <span className="foot">Media mediilor pe materii, inclusiv purtarea</span>
         </div>
-        <div className="card stat">
-          <span className="label">Total note</span>
-          <span className="value">{data.totalGrades}</span>
-        </div>
-        <div className="card stat">
-          <span className="label">Total absențe</span>
-          <span className="value">{data.totalAbsences}</span>
-          <span className="delta">
-            <span className="badge success">{data.totalMotivated} motivate</span>{' '}
-            <span className="badge danger">{data.totalUnmotivated} nemotivate</span>
+        <div className="summary-cell">
+          <span className="label">Note</span>
+          <span className="num num-lg">{data.totalGrades}</span>
+          <span className="foot">
+            la {subjectsWithGrades} din {data.subjects.length} materii
           </span>
         </div>
+        <div className="summary-cell">
+          <span className="label">Absențe</span>
+          <span className="num num-lg">{data.totalAbsences}</span>
+          {data.totalAbsences > 0 ? (
+            <>
+              <div
+                className="split-bar"
+                role="img"
+                aria-label={`${data.totalMotivated} motivate, ${data.totalUnmotivated} nemotivate`}
+              >
+                <span className="a" style={{ flexGrow: motivatedShare }} />
+                <span className="b" style={{ flexGrow: 1 - motivatedShare }} />
+              </div>
+              <div className="legend-row">
+                <span className="k">
+                  <i className="sw a" /> <strong>{data.totalMotivated}</strong> motivate
+                </span>
+                <span className="k">
+                  <i className="sw b" /> <strong>{data.totalUnmotivated}</strong> nemotivate
+                </span>
+              </div>
+            </>
+          ) : (
+            <span className="foot">Nicio absență până acum</span>
+          )}
+        </div>
         {nextVacation ? (
-          <div className="card stat" style={{ background: 'var(--warning-soft)' }}>
-            <span className="label">Următoarea vacanță</span>
-            <span className="value">{nextVacation.days} zile</span>
-            <span className="delta">
-              {nextVacation.weeks > 0
-                ? `${nextVacation.weeks} săpt. ${nextVacation.remDays > 0 ? '+ ' + nextVacation.remDays + ' z.' : ''}`
-                : 'sub o săptămână'}{' '}
-              · începe {formatDateRo(nextVacation.vacation.start_date)}
+          <div className="summary-cell note">
+            <span className="label">
+              <Icon name="sun" size={15} /> Până la vacanță
+            </span>
+            <span className="num num-lg">
+              {nextVacation.days} {nextVacation.days === 1 ? 'zi' : 'zile'}
+            </span>
+            <span className="foot">
+              {nextVacation.vacation.name ? `${nextVacation.vacation.name}, ` : ''}
+              din {formatDateRo(nextVacation.vacation.start_date)}
+              {nextVacation.weeks > 0 &&
+                ` · ${nextVacation.weeks} săpt.${nextVacation.remDays > 0 ? ` și ${nextVacation.remDays} z.` : ''}`}
             </span>
           </div>
         ) : (
-          <div className="card stat">
+          <div className="summary-cell">
             <span className="label">Materii</span>
-            <span className="value">{data.subjects.length}</span>
+            <span className="num num-lg">{data.subjects.length}</span>
+            <span className="foot">în orarul clasei</span>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="grid cols-3" style={{ marginBottom: 20 }}>
-        <div className="card" style={{ gridColumn: 'span 2' }}>
-          <div className="section-title">Evoluția mediei generale</div>
+      <div className="grid cols-3 mb">
+        <div className="card span-2">
+          <div className="section-head">
+            <h2 className="section-title">Evoluția mediei generale</h2>
+            <span className="hint">Linia punctată marchează nota 5</span>
+          </div>
           {evolution.length === 0 ? (
-            <div className="empty">Nu există încă note.</div>
+            <EmptyState icon="chart" title="Încă nu sunt note">
+              Graficul apare după prima notă adăugată la o materie.
+            </EmptyState>
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={evolution}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
-                <YAxis domain={[1, 10]} stroke="var(--text-muted)" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--bg-elev)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 8,
-                  }}
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={evolution} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={shortDate}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--border)' }}
+                  padding={{ left: 16, right: 16 }}
+                  tickMargin={6}
+                  minTickGap={28}
                 />
-                <Line type="monotone" dataKey="avg" stroke="var(--accent)" strokeWidth={2} dot={false} />
+                <YAxis domain={[1, 10]} ticks={[1, 3, 5, 7, 10]} tickLine={false} axisLine={false} />
+                <ReferenceLine y={5} stroke="var(--chart-2)" strokeDasharray="4 4" strokeOpacity={0.6} />
+                <Tooltip
+                  cursor={{ stroke: 'var(--border-strong)' }}
+                  content={
+                    <ChartTooltip
+                      labelFormat={(l) => formatDateRo(String(l))}
+                      format={(v) => `Media ${Number(v).toFixed(2)}`}
+                    />
+                  }
+                />
+                <Line
+                  type="monotone"
+                  dataKey="avg"
+                  stroke="var(--chart-1)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--bg-elev)' }}
+                />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
 
         <div className="card">
-          <div className="section-title">Distribuția absențelor</div>
-          {data.totalAbsences === 0 ? (
-            <div className="empty">Nicio absență.</div>
+          <div className="section-head">
+            <h2 className="section-title">Distribuția notelor</h2>
+            <span className="hint">roșu: sub 5</span>
+          </div>
+          {allGrades.length === 0 ? (
+            <EmptyState icon="chart" title="Nimic de numărat încă" />
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={absDist} dataKey="value" nameKey="name" outerRadius={70} label>
-                  {absDist.map((d) => (
-                    <Cell key={d.name} fill={d.color} />
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={dist} margin={{ top: 8, right: 0, left: -26, bottom: 0 }} barCategoryGap={3}>
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis dataKey="grade" tickLine={false} axisLine={{ stroke: 'var(--border)' }} interval={0} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                <Tooltip
+                  cursor={{ fill: 'var(--bg-hover)' }}
+                  content={
+                    <ChartTooltip
+                      labelFormat={(l) => `Nota ${l}`}
+                      format={(v) => `${v} ${Number(v) === 1 ? 'notă' : 'note'}`}
+                    />
+                  }
+                />
+                <Bar dataKey="n" radius={[4, 4, 0, 0]}>
+                  {dist.map((d) => (
+                    <Cell key={d.grade} fill={Number(d.grade) < 5 ? 'var(--chart-2)' : 'var(--chart-1)'} />
                   ))}
-                </Pie>
-                <Legend />
-              </PieChart>
+                </Bar>
+              </BarChart>
             </ResponsiveContainer>
           )}
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="section-title">Distribuția notelor</div>
-        {allGrades.length === 0 ? (
-          <div className="empty">Nu există încă note.</div>
-        ) : (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={dist}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="grade" stroke="var(--text-muted)" fontSize={11} />
-              <YAxis stroke="var(--text-muted)" fontSize={11} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{
-                  background: 'var(--bg-elev)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                }}
-              />
-              <Bar dataKey="n" fill="var(--accent)" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="section-title">Orar săptămânal</div>
-        <Timetable entries={schedule} />
-      </div>
-
-      <div className="section-title">Materii</div>
-      <div className="grid cols-3">
+      <h2 className="section-label">
+        Materii <span className="hint">{data.subjects.length} în total</span>
+      </h2>
+      <div className="grid cols-3 mb-lg">
         {data.subjects.map((s) => {
           const progClass =
             s.progress >= 1 ? 'success' : s.progress >= 0.6 ? '' : s.progress >= 0.3 ? 'warning' : 'danger';
+          const tone = s.gradeCount > 0 ? gradeTone(s.average) : 'none';
           return (
             <Link key={s.id} to={`/materii/${s.id}`} className="subject-card">
               <div className="head">
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div className="name">{s.name}</div>
-                  <div className="teacher">{s.teacher || 'fără profesor'}</div>
+                  <div className="teacher">{s.teacher || 'Fără profesor'}</div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--accent)' }}>
-                    {s.gradeCount > 0 ? s.average : '–'}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    media {s.gradeCount > 0 ? `(${s.averageRaw.toFixed(2)})` : ''}
-                  </div>
+                <div className="avg">
+                  <div className={`num num-lg tone-${tone}`}>{s.gradeCount > 0 ? s.average : '–'}</div>
+                  {s.gradeCount > 0 && <div className="raw">{s.averageRaw.toFixed(2)}</div>}
                 </div>
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)' }}>
+                <div className="meter-row">
                   <span>
-                    {s.gradeCount} / {s.minRequired} note
+                    {s.gradeCount} din {s.minRequired} note
                   </span>
                   <span>{Math.round(s.progress * 100)}%</span>
                 </div>
-                <div className={`progress ${progClass}`}>
+                <div
+                  className={`progress ${progClass}`}
+                  role="progressbar"
+                  aria-label={`Note la ${s.name}`}
+                  aria-valuemin={0}
+                  aria-valuemax={s.minRequired}
+                  aria-valuenow={s.gradeCount}
+                >
                   <div style={{ width: `${Math.min(s.progress * 100, 100)}%` }} />
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className="badge neutral">{s.absences.length} abs.</span>
+              <div className="tags">
+                <span className="badge neutral">
+                  {s.absences.length} {s.absences.length === 1 ? 'absență' : 'absențe'}
+                </span>
                 {s.absencesUnmotivated > 0 && (
                   <span className="badge danger">{s.absencesUnmotivated} nemotivate</span>
+                )}
+                {s.risk.level === 'Ridicat' && s.gradeCount > 0 && (
+                  <span className="badge warning">
+                    <Icon name="alert" size={12} /> risc mare de ascultare
+                  </span>
                 )}
               </div>
             </Link>
           );
         })}
+      </div>
+
+      <div className="card">
+        <div className="section-head">
+          <h2 className="section-title">Orarul săptămânii</h2>
+          <button className="btn btn-sm btn-ghost" onClick={() => nav(`/clase/${classId}/setari`)}>
+            <Icon name="pencil" size={14} /> Editează orarul
+          </button>
+        </div>
+        <Timetable entries={schedule} />
       </div>
     </>
   );

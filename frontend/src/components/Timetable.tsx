@@ -40,7 +40,7 @@ export function Timetable({ entries }: { entries: ScheduleEntryWithSubject[] }) 
 
   const SLOT = 15; // 15-minute slots
   const slotCount = Math.ceil((gridEnd - gridStart) / SLOT);
-  const SLOT_HEIGHT = 16; // px per slot
+  const SLOT_HEIGHT = 20; // px per slot
 
   const byDay = new Map<number, ScheduleEntryWithSubject[]>();
   for (const d of days) byDay.set(d, []);
@@ -140,7 +140,7 @@ export function Timetable({ entries }: { entries: ScheduleEntryWithSubject[] }) 
                         className="tt-break"
                         style={{ top: bTop, height: bHeight, position: 'absolute', left: 2, right: 2 }}
                       >
-                        Pauză {startMin - prevEnd}'
+                        {bHeight >= 14 ? `Pauză ${startMin - prevEnd}'` : null}
                       </div>
                     );
                   }

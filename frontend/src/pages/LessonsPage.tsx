@@ -4,6 +4,8 @@ import { api, Klass, SubjectStats, Lesson } from '../lib/api';
 import { Modal } from '../components/Modal';
 import { DateInput } from '../components/DateInput';
 import { formatDateRo } from '../lib/format';
+import { Icon } from '../components/Icon';
+import { confirmDialog } from '../lib/dialogs';
 
 export function LessonsPage() {
   const [params, setParams] = useSearchParams();
@@ -108,7 +110,7 @@ export function LessonsPage() {
                 setEditing({ title: '', date: new Date().toISOString().slice(0, 10) })
               }
             >
-              + Lecție nouă
+              <Icon name="plus" size={16} /> Lecție nouă
             </button>
           )}
         </div>
@@ -147,19 +149,16 @@ export function LessonsPage() {
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{formatDateRo(l.date)}</div>
               {!l.archived && !isClosed && (
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button className="btn btn-sm" onClick={() => setEditing(l)}>
-                    ✎
-                  </button>
-                  <button
-                    className="btn btn-sm btn-danger"
+                  <button className="btn btn-sm btn-ghost btn-icon" aria-label="Editează" title="Editează" onClick={() => setEditing(l)}><Icon name="pencil" size={16} /></button>
+                  <button className="btn btn-sm btn-ghost btn-icon danger" aria-label="Șterge" title="Șterge"
                     onClick={async () => {
-                      if (confirm(`Ștergi lecția „${l.title}"?`)) {
+                      if (await confirmDialog({ title: `Ștergi lecția „${l.title}"?`, danger: true })) {
                         await api.lessons.remove(l.id);
                         reload();
                       }
                     }}
                   >
-                    ✕
+                    <Icon name="trash" size={16} />
                   </button>
                 </div>
               )}

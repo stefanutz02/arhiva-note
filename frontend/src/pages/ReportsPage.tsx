@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, Klass } from '../lib/api';
+import { Icon } from '../components/Icon';
+import { PageSkeleton } from '../components/ui';
 
 type Item = {
   title: string;
@@ -22,7 +24,7 @@ export function ReportsPage() {
   }, [classId]);
 
   if (classId === null) return <AllReports />;
-  if (!klass) return <div className="empty">Se încarcă…</div>;
+  if (!klass) return <PageSkeleton />;
 
   const isClosed = !!klass.closed_at;
 
@@ -71,7 +73,7 @@ export function ReportsPage() {
           <h1>Rapoarte — {klass.name}</h1>
           <div className="sub">{klass.school_year} · {klass.student_name}</div>
         </div>
-        <button className="btn" onClick={() => nav(`/clase/${classId}`)}>← Dashboard</button>
+        <button className="btn" onClick={() => nav(`/clase/${classId}`)}><Icon name="arrowLeft" size={16} /> Înapoi la clasă</button>
       </div>
 
       <div className="grid cols-2">
@@ -106,7 +108,7 @@ function AllReports() {
           Toate clasele, perioadele, materiile, notele, absențele, orarele și audit log-ul într-un fișier JSON.
         </p>
         <a className="btn btn-primary" href={api.exportAllJsonUrl}>
-          ⬇ Exportă tot (JSON)
+          <Icon name="download" size={16} /> Exportă tot (JSON)
         </a>
       </div>
 
@@ -144,7 +146,7 @@ function ReportCard({ item }: { item: Item }) {
         <div style={{ fontSize: 12, color: 'var(--warning)' }}>{item.disabledReason}</div>
       ) : (
         <a className="btn btn-primary" href={item.href} target="_blank" rel="noreferrer">
-          ⬇ Descarcă
+          <Icon name="download" size={16} /> Descarcă
         </a>
       )}
     </div>

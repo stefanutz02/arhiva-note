@@ -4,6 +4,9 @@ import { api, HomeworkDetail, SubjectStats } from '../lib/api';
 import { Attachments } from '../components/Attachments';
 import { DateInput } from '../components/DateInput';
 import { formatDateRo } from '../lib/format';
+import { Icon } from '../components/Icon';
+import { confirmDialog } from '../lib/dialogs';
+import { PageSkeleton } from '../components/ui';
 
 export function HomeworkDetailPage() {
   const { id } = useParams();
@@ -32,7 +35,7 @@ export function HomeworkDetailPage() {
     load();
   }, [hwId]);
 
-  if (!h) return <div className="empty">Se încarcă…</div>;
+  if (!h) return <PageSkeleton />;
   const readOnly = !!h.archived;
   const isProject = h.kind === 'project';
   const backList = isProject ? '/proiecte' : '/teme';
@@ -50,17 +53,17 @@ export function HomeworkDetailPage() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn" onClick={() => nav(backList)}>
-            ← Înapoi
+            <Icon name="arrowLeft" size={16} /> Înapoi
           </button>
           {!readOnly && (
             <>
               <button className="btn" onClick={() => setEdit((v) => !v)}>
-                {edit ? 'Anulează' : '✎ Editează'}
+                {edit ? 'Anulează' : <><Icon name="pencil" size={16} /> Editează</>}
               </button>
               <button
                 className="btn btn-danger"
                 onClick={async () => {
-                  if (confirm(`Ștergi ${isProject ? 'acest proiect' : 'această temă'}?`)) {
+                  if (await confirmDialog({ title: `Ștergi ${isProject ? 'acest proiect' : 'această temă'}?`, danger: true })) {
                     await api.homeworks.remove(hwId);
                     nav(backList);
                   }
@@ -152,7 +155,7 @@ export function HomeworkDetailPage() {
                     load();
                   }}
                 >
-                  {h.done ? '↺ Marchează nefăcut' : '✓ Marchează făcut'}
+                  {h.done ? <><Icon name="undo" size={16} /> Marchează ca nefăcută</> : <><Icon name="check" size={16} /> Marchează ca făcută</>}
                 </button>
               </div>
             )}

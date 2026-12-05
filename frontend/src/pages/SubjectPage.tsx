@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   LineChart,
   Line,
@@ -8,6 +8,7 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
+  ReferenceLine,
 } from 'recharts';
 import { api, SubjectGrid, SubjectStats } from '../lib/api';
 import { Modal } from '../components/Modal';
@@ -15,11 +16,14 @@ import { formatDateRo } from '../lib/format';
 import { DateInput } from '../components/DateInput';
 import { NumberInput } from '../components/NumberInput';
 import { SessionsGrid } from '../components/SessionsGrid';
+import { Icon } from '../components/Icon';
+import { BackLink, ChartTooltip, EmptyState, PageSkeleton } from '../components/ui';
+import { confirmDialog, toast } from '../lib/dialogs';
+import { gradeTone } from '../lib/colors';
 
 export function SubjectPage() {
   const { subjectId } = useParams();
   const sid = Number(subjectId);
-  const nav = useNavigate();
   const [stats, setStats] = useState<SubjectStats | null>(null);
   const [grid, setGrid] = useState<SubjectGrid | null>(null);
   const [classClosed, setClassClosed] = useState(false);
@@ -47,166 +51,275 @@ export function SubjectPage() {
     if (!stats) return [];
     return [...stats.grades]
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((g) => ({ date: formatDateRo(g.date), value: g.value }));
+      .map((g) => ({ date: g.date, value: g.value }));
   }, [stats]);
 
-  if (!stats) return <div className="empty">Se încarcă…</div>;
+  if (!stats) return <PageSkeleton />;
 
   const progClass =
     stats.progress >= 1 ? 'success' : stats.progress >= 0.6 ? '' : stats.progress >= 0.3 ? 'warning' : 'danger';
   const riskColor =
     stats.risk.level === 'Scăzut' ? 'low' : stats.risk.level === 'Mediu' ? 'medium' : 'high';
+  const tone = stats.gradeCount > 0 ? gradeTone(stats.average) : 'none';
+  const total = stats.absences.length;
+  const motivatedShare = total > 0 ? stats.absencesMotivated / total : 0;
+  const shortDate = (iso: string | number) => {
+    const s = String(iso);
+    return `${s.slice(8, 10)}.${s.slice(5, 7)}`;
+  };
+
+  const removeGrade = async (id: number, value: number, date: string) => {
+    const ok = await confirmDialog({
+      title: `Ștergi nota ${value} din ${formatDateRo(date)}?`,
+      body: 'Media se recalculează imediat.',
+      confirmLabel: 'Șterge nota',
+      danger: true,
+    });
+    if (!ok) return;
+    await api.grades.remove(id);
+    toast('Nota a fost ștearsă.');
+    load();
+  };
+
+  const removeAbsence = async (id: number, date: string) => {
+    const ok = await confirmDialog({
+      title: `Ștergi absența din ${formatDateRo(date)}?`,
+      confirmLabel: 'Șterge absența',
+      danger: true,
+    });
+    if (!ok) return;
+    await api.absences.remove(id);
+    toast('Absența a fost ștearsă.');
+    load();
+  };
 
   return (
     <>
+      <BackLink to={`/clase/${stats.class_id}`}>Înapoi la clasă</BackLink>
       <div className="page-header">
         <div>
           <h1>{stats.name}</h1>
           <div className="sub">
-            {stats.teacher || 'fără profesor'} · {stats.hours_per_week} ore/săpt · min. {stats.minRequired} note
+            {stats.teacher || 'Fără profesor'} · {stats.hours_per_week} ore pe săptămână · minimum {stats.minRequired} note
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn" onClick={() => nav(`/clase/${stats.class_id}`)}>← Înapoi</button>
-        </div>
+        {!classClosed && (
+          <div className="page-actions">
+            <button className="btn" onClick={() => setShowAbs(true)}>
+              <Icon name="plus" size={16} /> Absență
+            </button>
+            <button className="btn btn-primary" onClick={() => setShowGrade(true)}>
+              <Icon name="plus" size={16} /> Adaugă notă
+            </button>
+          </div>
+        )}
       </div>
 
       {classClosed && (
-        <div className="card" style={{ marginBottom: 14, background: 'var(--warning-soft)', borderColor: 'var(--warning)' }}>
-          🔒 An școlar închis — adăugarea de note și absențe este dezactivată.
+        <div className="callout warning">
+          <Icon name="lock" size={20} />
+          <div className="body">
+            <strong>Anul școlar e închis</strong>
+            <span>Nu poți adăuga note sau absențe. Redeschide anul din pagina clasei dacă e nevoie.</span>
+          </div>
         </div>
       )}
 
-      <div className="grid cols-4" style={{ marginBottom: 18 }}>
-        <div className="card stat">
+      <section className="summary" aria-label="Rezumat materie">
+        <div className="summary-cell lead">
           <span className="label">Media curentă</span>
-          <span className="value">{stats.gradeCount > 0 ? stats.average : '–'}</span>
-          <span className="delta">neround: {stats.averageRaw.toFixed(2)}</span>
-        </div>
-        <div className="card stat">
-          <span className="label">Progres note</span>
-          <span className="value">{stats.gradeCount}/{stats.minRequired}</span>
-          <div className={`progress ${progClass}`}>
-            <div style={{ width: `${Math.min(stats.progress * 100, 100)}%` }} />
-          </div>
-        </div>
-        <div className="card stat">
-          <span className="label">Absențe</span>
-          <span className="value">{stats.absences.length}</span>
-          <span className="delta">
-            <span className="badge success">{stats.absencesMotivated} M</span>{' '}
-            <span className="badge danger">{stats.absencesUnmotivated} N</span>
+          <span className={`num num-xl tone-${tone}`}>{stats.gradeCount > 0 ? stats.average : '–'}</span>
+          <span className="foot">
+            {stats.gradeCount > 0 ? `Nerotunjită: ${stats.averageRaw.toFixed(2)}` : 'Fără note încă'}
           </span>
         </div>
-        <div className={`card risk-card ${riskColor}`}>
-          <span className="label" style={{ color: 'inherit', opacity: 0.8 }}>Risc ascultare</span>
-          <span className="value">{stats.risk.level}</span>
-          <span style={{ fontSize: 11 }}>{stats.risk.reason}</span>
+        <div className="summary-cell">
+          <span className="label">Note adunate</span>
+          <span className="num num-lg">
+            {stats.gradeCount}
+            <span style={{ color: 'var(--text-soft)', fontSize: '0.6em' }}> / {stats.minRequired}</span>
+          </span>
+          <div
+            className={`progress ${progClass}`}
+            role="progressbar"
+            aria-label="Note adunate"
+            aria-valuemin={0}
+            aria-valuemax={stats.minRequired}
+            aria-valuenow={stats.gradeCount}
+          >
+            <div style={{ width: `${Math.min(stats.progress * 100, 100)}%` }} />
+          </div>
+          <span className="foot">
+            {stats.gradeCount >= stats.minRequired
+              ? 'Minimul de note e atins'
+              : `Mai trebuie ${stats.minRequired - stats.gradeCount}`}
+          </span>
         </div>
-      </div>
-
-      <div className="grid cols-2" style={{ marginBottom: 18 }}>
-        <div className="card">
-          <div className="section-title">Evoluția notelor</div>
-          {chartData.length === 0 ? (
-            <div className="empty">Fără note încă.</div>
+        <div className="summary-cell">
+          <span className="label">Absențe</span>
+          <span className="num num-lg">{total}</span>
+          {total > 0 ? (
+            <>
+              <div
+                className="split-bar"
+                role="img"
+                aria-label={`${stats.absencesMotivated} motivate, ${stats.absencesUnmotivated} nemotivate`}
+              >
+                <span className="a" style={{ flexGrow: motivatedShare }} />
+                <span className="b" style={{ flexGrow: 1 - motivatedShare }} />
+              </div>
+              <div className="legend-row">
+                <span className="k">
+                  <i className="sw a" /> <strong>{stats.absencesMotivated}</strong> motivate
+                </span>
+                <span className="k">
+                  <i className="sw b" /> <strong>{stats.absencesUnmotivated}</strong> nemotivate
+                </span>
+              </div>
+            </>
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
-                <YAxis domain={[1, 10]} stroke="var(--text-muted)" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--bg-elev)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 8,
-                  }}
+            <span className="foot">Nicio absență</span>
+          )}
+        </div>
+        <div className={`summary-cell risk-card ${riskColor}`} style={{ borderRadius: 0 }}>
+          <span className="label">
+            <Icon name={riskColor === 'low' ? 'checkCircle' : 'alert'} size={15} /> Risc de ascultare
+          </span>
+          <span className="value">{stats.risk.level}</span>
+          <span className="reason">{stats.risk.reason}</span>
+        </div>
+      </section>
+
+      <div className="grid cols-3 mb">
+        <div className="card span-2">
+          <div className="section-head">
+            <h2 className="section-title">Evoluția notelor</h2>
+            <span className="hint">Linia punctată marchează nota 5</span>
+          </div>
+          {chartData.length === 0 ? (
+            <EmptyState icon="chart" title="Încă nu sunt note">
+              Adaugă prima notă și graficul apare aici.
+            </EmptyState>
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={shortDate}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--border)' }}
+                  padding={{ left: 16, right: 16 }}
+                  tickMargin={6}
+                  minTickGap={24}
                 />
-                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2} />
+                <YAxis domain={[1, 10]} ticks={[1, 3, 5, 7, 10]} tickLine={false} axisLine={false} />
+                <ReferenceLine y={5} stroke="var(--chart-2)" strokeDasharray="4 4" strokeOpacity={0.6} />
+                <Tooltip
+                  cursor={{ stroke: 'var(--border-strong)' }}
+                  content={
+                    <ChartTooltip labelFormat={(l) => formatDateRo(String(l))} format={(v) => `Nota ${v}`} />
+                  }
+                />
+                <Line
+                  type="monotone"
+                  dataKey="value"
+                  stroke="var(--chart-1)"
+                  strokeWidth={2}
+                  dot={{ r: 4, fill: 'var(--chart-1)', stroke: 'var(--bg-elev)', strokeWidth: 2 }}
+                  activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--bg-elev)' }}
+                />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
 
         <div className="card">
-          <div className="section-title">Sugestii</div>
-          {stats.suggestions.gradeNeeded ? (
-            <div className="suggestion">
-              Pentru media <strong>{stats.suggestions.targetAverage}</strong> trebuie cel puțin nota{' '}
-              <strong>{stats.suggestions.gradeNeeded}</strong>.
-            </div>
-          ) : (
-            <div className="suggestion">
-              Media maximă rotunjită posibilă cu o singură notă a fost deja atinsă.
-            </div>
-          )}
-          <div className="section-title" style={{ marginTop: 14 }}>Simulare note viitoare</div>
-          <div className="kv">
-            {stats.suggestions.simulations.map((s) => (
-              <div key={s.grade} style={{ display: 'contents' }}>
-                <span className="k">Dacă iei {s.grade}:</span>
-                <span className="v">media devine {s.average.toFixed(2)}</span>
-              </div>
-            ))}
+          <h2 className="section-title">Ce urmează</h2>
+          <div className="suggestion">
+            <Icon name="sparkle" size={16} />
+            <span>
+              {stats.suggestions.gradeNeeded ? (
+                <>
+                  Pentru media <strong>{stats.suggestions.targetAverage}</strong> ai nevoie de cel puțin nota{' '}
+                  <strong>{stats.suggestions.gradeNeeded}</strong>.
+                </>
+              ) : (
+                'Cea mai mare medie rotunjită posibilă cu încă o notă e deja atinsă.'
+              )}
+            </span>
           </div>
-          <div style={{ borderTop: '1px solid var(--border)', marginTop: 12, paddingTop: 12 }}>
-            <div className="section-title" style={{ margin: 0 }}>Predicție medie finală</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--accent)' }}>
+
+          <table className="sim-table" aria-label="Simulare note viitoare">
+            <tbody>
+              {stats.suggestions.simulations.map((s) => {
+                const diff = s.average - stats.averageRaw;
+                return (
+                  <tr key={s.grade}>
+                    <td>Dacă iei {s.grade}</td>
+                    <td>
+                      {s.average.toFixed(2)}
+                      {stats.gradeCount > 0 && Math.abs(diff) >= 0.005 && (
+                        <span className={diff > 0 ? 'delta-up' : 'delta-down'}>
+                          {diff > 0 ? '+' : '−'}
+                          {Math.abs(diff).toFixed(2)}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 12, paddingTop: 14 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500 }}>Media finală estimată</div>
+            <div className={`num num-md tone-${gradeTone(stats.predictedFinal)}`} style={{ marginTop: 6 }}>
               {stats.predictedFinal.toFixed(2)}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              bazat pe istoric, tendință și media actuală
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+              Din notele de până acum și tendința lor
             </div>
           </div>
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 18 }}>
-        <div className="section-title">Prezență la ore (grid săptămânal)</div>
-        {grid ? (
-          <SessionsGrid grid={grid} />
-        ) : (
-          <div className="empty" style={{ padding: 20 }}>
-            Nu s-a putut încărca grila. Verifică structura anului școlar (trebuie cel puțin un modul).
-          </div>
-        )}
-      </div>
-
-      <div className="two-col">
+      <div className="two-col mb">
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div className="section-title" style={{ margin: 0 }}>Note</div>
+          <div className="section-head">
+            <h2 className="section-title">
+              Note <span className="badge neutral">{stats.grades.length}</span>
+            </h2>
             {!classClosed && (
-              <button className="btn btn-sm btn-primary" onClick={() => setShowGrade(true)}>+ Adaugă notă</button>
+              <button className="btn btn-sm btn-primary" onClick={() => setShowGrade(true)}>
+                <Icon name="plus" size={14} /> Adaugă notă
+              </button>
             )}
           </div>
           {stats.grades.length === 0 ? (
-            <div className="empty">Nicio notă încă.</div>
+            <EmptyState icon="notebook" title="Nicio notă încă" />
           ) : (
             <div className="list">
               {[...stats.grades]
                 .sort((a, b) => b.date.localeCompare(a.date))
                 .map((g) => (
                   <div className="list-item" key={g.id}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                       <span className="grade-pill">
-                        <span className="v">{g.value}</span> / {formatDateRo(g.date)}
+                        <span className={'v' + (g.value < 5 ? ' tone-fail' : '')}>{g.value}</span>
+                        <span className="tnum">{formatDateRo(g.date)}</span>
                       </span>
-                      {g.note && <span className="meta">{g.note}</span>}
+                      {g.note && <span className="meta truncate">{g.note}</span>}
                     </div>
                     {!classClosed && (
                       <div className="actions">
                         <button
-                          className="btn btn-sm btn-ghost"
-                          onClick={async () => {
-                            if (confirm('Ștergi această notă?')) {
-                              await api.grades.remove(g.id);
-                              load();
-                            }
-                          }}
+                          className="btn btn-sm btn-icon btn-ghost danger"
+                          aria-label={`Șterge nota ${g.value} din ${formatDateRo(g.date)}`}
+                          title="Șterge"
+                          onClick={() => removeGrade(g.id, g.value, g.date)}
                         >
-                          🗑
+                          <Icon name="trash" size={16} />
                         </button>
                       </div>
                     )}
@@ -217,58 +330,60 @@ export function SubjectPage() {
         </div>
 
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 6, flexWrap: 'wrap' }}>
-            <div className="section-title" style={{ margin: 0 }}>Absențe</div>
+          <div className="section-head">
+            <h2 className="section-title">
+              Absențe <span className="badge neutral">{total}</span>
+            </h2>
             {!classClosed && (
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button className="btn btn-sm" onClick={() => setShowMassMotivate(true)}>
-                  ✓ Motivează în masă
+                  <Icon name="check" size={14} /> Motivează pe o perioadă
                 </button>
-                <button className="btn btn-sm btn-primary" onClick={() => setShowAbs(true)}>+ Adaugă absență</button>
+                <button className="btn btn-sm btn-primary" onClick={() => setShowAbs(true)}>
+                  <Icon name="plus" size={14} /> Adaugă absență
+                </button>
               </div>
             )}
           </div>
-          {stats.absences.length === 0 ? (
-            <div className="empty">Nicio absență.</div>
+          {total === 0 ? (
+            <EmptyState icon="checkCircle" title="Nicio absență" />
           ) : (
             <div className="list">
               {[...stats.absences]
                 .sort((a, b) => b.date.localeCompare(a.date))
                 .map((a) => (
                   <div className="list-item" key={a.id}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                       <span className={'absence-pill' + (a.motivated ? ' motivated' : '')}>
                         {formatDateRo(a.date)}
                       </span>
-                      {a.reason && <span className="meta">{a.reason}</span>}
+                      <span className="meta truncate">{a.reason || (a.motivated ? 'Motivată' : 'Nemotivată')}</span>
                     </div>
                     {!classClosed && (
-                    <div className="actions">
-                      <button
-                        className="btn btn-sm"
-                        onClick={async () => {
-                          await api.absences.update(a.id, {
-                            date: a.date,
-                            reason: a.reason ?? '',
-                            motivated: !a.motivated,
-                          });
-                          load();
-                        }}
-                      >
-                        {a.motivated ? 'Demotivează' : 'Motivează'}
-                      </button>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        onClick={async () => {
-                          if (confirm('Ștergi această absență?')) {
-                            await api.absences.remove(a.id);
+                      <div className="actions">
+                        <button
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            await api.absences.update(a.id, {
+                              date: a.date,
+                              reason: a.reason ?? '',
+                              motivated: !a.motivated,
+                            });
+                            toast(a.motivated ? 'Absența e acum nemotivată.' : 'Absența e acum motivată.');
                             load();
-                          }
-                        }}
-                      >
-                        🗑
-                      </button>
-                    </div>
+                          }}
+                        >
+                          {a.motivated ? 'Anulează motivarea' : 'Motivează'}
+                        </button>
+                        <button
+                          className="btn btn-sm btn-icon btn-ghost danger"
+                          aria-label={`Șterge absența din ${formatDateRo(a.date)}`}
+                          title="Șterge"
+                          onClick={() => removeAbsence(a.id, a.date)}
+                        >
+                          <Icon name="trash" size={16} />
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -277,12 +392,24 @@ export function SubjectPage() {
         </div>
       </div>
 
+      <div className="card">
+        <h2 className="section-title">Prezența pe săptămâni</h2>
+        {grid ? (
+          <SessionsGrid grid={grid} />
+        ) : (
+          <div className="empty" style={{ padding: 20 }}>
+            Grila nu se poate afișa. Adaugă cel puțin un modul în structura anului școlar.
+          </div>
+        )}
+      </div>
+
       {showGrade && (
         <GradeModal
           onClose={() => setShowGrade(false)}
           onSave={async (data) => {
             await api.subjects.addGrade(sid, data);
             setShowGrade(false);
+            toast(`Nota ${data.value} a fost adăugată.`);
             load();
           }}
         />
@@ -294,6 +421,7 @@ export function SubjectPage() {
           onSave={async (data) => {
             await api.subjects.addAbsence(sid, data);
             setShowAbs(false);
+            toast('Absența a fost adăugată.');
             load();
           }}
         />
@@ -305,7 +433,9 @@ export function SubjectPage() {
           onSave={async (data) => {
             const result = await api.classes.massMotivate(sid, data);
             setShowMassMotivate(false);
-            alert(`Motivat: ${result.updated} absențe.`);
+            toast(
+              result.updated === 1 ? 'O absență a fost motivată.' : `${result.updated} absențe au fost motivate.`,
+            );
             load();
           }}
         />
@@ -327,7 +457,7 @@ function MassMotivateModal({
   const [file, setFile] = useState<File | null>(null);
 
   return (
-    <Modal title="Motivează absențe în masă" onClose={onClose}>
+    <Modal title="Motivează absențele dintr-o perioadă" onClose={onClose}>
       <div className="grid cols-2">
         <div className="field">
           <label>Data început (zz.ll.aaaa)</label>
@@ -354,7 +484,6 @@ function MassMotivateModal({
           accept="image/*,application/pdf,.doc,.docx"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           className="input"
-          style={{ padding: 6 }}
         />
         {file && (
           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -369,7 +498,7 @@ function MassMotivateModal({
           disabled={!start || !end}
           onClick={() => onSave({ start_date: start, end_date: end, reason })}
         >
-          Motivează toate
+          Motivează absențele
         </button>
       </div>
     </Modal>
@@ -392,7 +521,7 @@ function GradeModal({
   return (
     <Modal title="Notă nouă" onClose={onClose}>
       <div className="field">
-        <label>Notă (1–10)</label>
+        <label>Nota (1–10)</label>
         <NumberInput value={value} onChange={setValue} min={1} max={10} placeholder="1-10" />
       </div>
       <div className="field">
@@ -400,7 +529,7 @@ function GradeModal({
         <DateInput value={date} onChange={setDate} />
       </div>
       <div className="field">
-        <label>Observație (opțional)</label>
+        <label>Observație <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opțional)</span></label>
         <textarea className="textarea" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="modal-actions">
@@ -410,7 +539,7 @@ function GradeModal({
           disabled={!canSave}
           onClick={() => canSave && onSave({ value: value as number, date, note })}
         >
-          Adaugă
+          Adaugă nota
         </button>
       </div>
     </Modal>
@@ -435,17 +564,17 @@ function AbsenceModal({
         <DateInput value={date} onChange={setDate} />
       </div>
       <div className="field">
-        <label>Motiv (opțional)</label>
+        <label>Motiv <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opțional)</span></label>
         <textarea className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+      <label className="check">
         <input type="checkbox" checked={motivated} onChange={(e) => setMotivated(e.target.checked)} />
-        Motivată
+        Absență motivată
       </label>
       <div className="modal-actions">
         <button className="btn" onClick={onClose}>Anulează</button>
         <button className="btn btn-primary" disabled={!date} onClick={() => onSave({ date, reason, motivated })}>
-          Adaugă
+          Adaugă absența
         </button>
       </div>
     </Modal>
