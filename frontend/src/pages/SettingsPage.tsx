@@ -106,7 +106,7 @@ export function SettingsPage() {
         <div className="section-title">Despre</div>
         <div className="kv">
           <span className="k">Versiune</span>
-          <span className="v">1.0.0</span>
+          <span className="v">1.1.0</span>
           <span className="k">Stocare</span>
           <span className="v">SQLite local</span>
           <span className="k">Backend</span>

@@ -313,7 +313,7 @@ Lista completă e în `backend/src/index.ts`.
 
 Notele complete sunt în [Releases](https://github.com/stefanutz02/arhiva-note/releases).
 
-- **Interfață nouă** (după v1.0.0): stil „caiet și pix” cu Instrument Sans și accent cobalt, pictograme SVG, dashboard și pagină de materie reorganizate, dialoguri și notificări în aplicație, meniu pentru telefon, temă „Ca sistemul”, îmbunătățiri de accesibilitate.
+- **v1.1.0**: interfață nouă: stil „caiet și pix” cu Instrument Sans și accent cobalt, pictograme SVG, dashboard și pagină de materie reorganizate, dialoguri și notificări în aplicație, meniu pentru telefon, temă „Ca sistemul”, îmbunătățiri de accesibilitate.
 - **v1.0.0**: prima versiune publică: clase pe ani, structura anului, note, absențe, medii, risc și predicții, orar cu versiuni, teme, proiecte, lecții cu fișiere atașate, cinci rapoarte PDF, audit log, backup automat, temă luminoasă și întunecată.
 
 ## Planuri de viitor
